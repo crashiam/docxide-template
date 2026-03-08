@@ -1,25 +1,18 @@
 [package]
 name = "docxide-template"
 version = "1.1.0"
-edition = "2021"
-description = "Type-safe .docx template engine — generate Rust structs from Word templates with {placeholder} patterns"
+edition = "2024"
+description = ".docx template engine — Word templates with {placeholder} patterns"
 license = "MIT"
 repository = "https://github.com/sverrejb/docxide-template"
 readme = "../README.md"
-keywords = ["docx", "template", "word", "proc-macro", "codegen"]
+keywords = ["docx", "template"]
 categories = ["template-engine", "text-processing"]
 exclude = [
     "test-crate/",
     "scripts/",
     "output/",
-    "lancedb/",
-    "models/",
-    ".claude/",
-    "CLAUDE.md",
-    "ROADMAP.md",
 ]
-
-[features]
 
 [dependencies]
 zip = "8.1.0"
