@@ -1,0 +1,326 @@
+use crate::*;
+
+#[test]
+fn replace_single_run_placeholder() {
+    let xml = r#"<w:t>{Name}</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "Alice")]);
+    assert_eq!(result, r#"<w:t>Alice</w:t>"#);
+}
+
+#[test]
+fn replace_placeholder_split_across_runs() {
+    let xml = r#"<w:t>{Na</w:t><w:t>me}</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "Alice")]);
+    assert_eq!(result, r#"<w:t>Alice</w:t><w:t></w:t>"#);
+}
+
+#[test]
+fn replace_placeholder_with_inner_whitespace() {
+    let xml = r#"<w:t>Hello { Name }!</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{ Name }", "Alice")]);
+    assert_eq!(result, r#"<w:t>Hello Alice!</w:t>"#);
+}
+
+#[test]
+fn replace_both_whitespace_variants() {
+    let xml = r#"<w:t>{Name} and { Name }</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "Alice"), ("{ Name }", "Alice")]);
+    assert_eq!(result, r#"<w:t>Alice and Alice</w:t>"#);
+}
+
+#[test]
+fn replace_multiple_placeholders() {
+    let xml = r#"<w:t>Hello {First} {Last}!</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{First}", "Alice"), ("{Last}", "Smith")]);
+    assert_eq!(result, r#"<w:t>Hello Alice Smith!</w:t>"#);
+}
+
+#[test]
+fn no_placeholders_returns_unchanged() {
+    let xml = r#"<w:t>No placeholders here</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "Alice")]);
+    assert_eq!(result, xml);
+}
+
+#[test]
+fn no_wt_tags_returns_unchanged() {
+    let xml = r#"<w:p>plain paragraph</w:p>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "Alice")]);
+    assert_eq!(result, xml);
+}
+
+#[test]
+fn empty_replacements_returns_unchanged() {
+    let xml = r#"<w:t>{Name}</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[]);
+    assert_eq!(result, xml);
+}
+
+#[test]
+fn preserves_wt_attributes() {
+    let xml = r#"<w:t xml:space="preserve">{Name}</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "Alice")]);
+    assert_eq!(result, r#"<w:t xml:space="preserve">Alice</w:t>"#);
+}
+
+#[test]
+fn replace_whitespace_placeholder_split_across_runs() {
+    // Mimics Word splitting "{ foo }" across 5 <w:t> tags
+    let xml = r#"<w:t>{</w:t><w:t xml:space="preserve"> </w:t><w:t>foo</w:t><w:t xml:space="preserve"> </w:t><w:t>}</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{ foo }", "bar")]);
+    assert!(
+        !result.contains("foo"),
+        "placeholder not replaced: {}",
+        result
+    );
+    assert!(result.contains("bar"), "value not present: {}", result);
+}
+
+#[test]
+fn replace_whitespace_placeholder_with_prooferr_between_runs() {
+    // Exact XML from Word: proofErr tag sits between <w:t> runs
+    let xml = concat!(
+        r#"<w:r><w:t>{foo}</w:t></w:r>"#,
+        r#"<w:r><w:t>{</w:t></w:r>"#,
+        r#"<w:r><w:t xml:space="preserve"> </w:t></w:r>"#,
+        r#"<w:r><w:t>foo</w:t></w:r>"#,
+        r#"<w:proofErr w:type="gramEnd"/>"#,
+        r#"<w:r><w:t xml:space="preserve"> </w:t></w:r>"#,
+        r#"<w:r><w:t>}</w:t></w:r>"#,
+    );
+    let result = replace_placeholders_in_xml(xml, &[("{foo}", "bar"), ("{ foo }", "bar")]);
+    // Both {foo} and { foo } should be replaced
+    assert!(
+        !result.contains("foo"),
+        "placeholder not replaced: {}",
+        result
+    );
+}
+
+#[test]
+fn replace_all_variants_in_full_document() {
+    // Mimics HeadFootTest.docx: {header} x2, {foo}, { foo } split, {  foo  } split
+    let xml = concat!(
+        r#"<w:t>{header}</w:t>"#,
+        r#"<w:t>{header}</w:t>"#,
+        r#"<w:t>{foo}</w:t>"#,
+        // { foo } split across 5 runs
+        r#"<w:t>{</w:t>"#,
+        r#"<w:t xml:space="preserve"> </w:t>"#,
+        r#"<w:t>foo</w:t>"#,
+        r#"<w:t xml:space="preserve"> </w:t>"#,
+        r#"<w:t>}</w:t>"#,
+        // {  foo  } split across 6 runs
+        r#"<w:t>{</w:t>"#,
+        r#"<w:t xml:space="preserve"> </w:t>"#,
+        r#"<w:t xml:space="preserve"> </w:t>"#,
+        r#"<w:t>foo</w:t>"#,
+        r#"<w:t xml:space="preserve">  </w:t>"#,
+        r#"<w:t>}</w:t>"#,
+    );
+    let result = replace_placeholders_in_xml(
+        xml,
+        &[
+            ("{header}", "TITLE"),
+            ("{foo}", "BAR"),
+            ("{ foo }", "BAR"),
+            ("{  foo  }", "BAR"),
+        ],
+    );
+    assert!(
+        !result.contains("header"),
+        "{{header}} not replaced: {}",
+        result,
+    );
+    assert!(
+        !result.contains("foo"),
+        "foo variant not replaced: {}",
+        result,
+    );
+}
+
+#[test]
+fn duplicate_replacement_does_not_break_later_spans() {
+    // {header} appears twice in replacements
+    let xml = concat!(
+        r#"<w:t>{header}</w:t>"#,
+        r#"<w:t>{header}</w:t>"#,
+        r#"<w:t>{foo}</w:t>"#,
+        r#"<w:t>{</w:t>"#,
+        r#"<w:t xml:space="preserve"> </w:t>"#,
+        r#"<w:t>foo</w:t>"#,
+        r#"<w:t xml:space="preserve"> </w:t>"#,
+        r#"<w:t>}</w:t>"#,
+    );
+    let result = replace_placeholders_in_xml(
+        xml,
+        &[
+            // duplicate {header}
+            ("{header}", "TITLE"),
+            ("{header}", "TITLE"),
+            ("{foo}", "BAR"),
+            ("{ foo }", "BAR"),
+        ],
+    );
+    // Check if { foo } was replaced despite the duplicate
+    assert!(
+        !result.contains("foo"),
+        "foo not replaced when duplicate header present: {}",
+        result,
+    );
+}
+
+#[test]
+fn replace_headfoottest_template() {
+    let template_path = Path::new("../test-crate/templates/HeadFootTest.docx");
+    if !template_path.exists() {
+        return;
+    }
+    let template_bytes = std::fs::read(template_path).unwrap();
+    let result = __private::build_docx_bytes(
+        &template_bytes,
+        &[
+            ("{header}", "TITLE"),
+            ("{foo}", "BAR"),
+            ("{ foo }", "BAR"),
+            ("{  foo  }", "BAR"),
+            ("{top}", "TOP"),
+            ("{bottom}", "BOT"),
+        ],
+    )
+    .unwrap();
+
+    let cursor = Cursor::new(&result);
+    let mut archive = zip::ZipArchive::new(cursor).unwrap();
+    let mut doc_xml = String::new();
+    archive
+        .by_name("word/document.xml")
+        .unwrap()
+        .read_to_string(&mut doc_xml)
+        .unwrap();
+
+    assert!(
+        !doc_xml.contains("{header}"),
+        "header placeholder not replaced"
+    );
+    assert!(!doc_xml.contains("{foo}"), "foo placeholder not replaced");
+    assert!(
+        !doc_xml.contains("{ foo }"),
+        "spaced foo placeholder not replaced"
+    );
+}
+
+#[test]
+fn build_docx_bytes_produces_valid_zip() {
+    let template_path = Path::new("../test-crate/templates/HelloWorld.docx");
+    if !template_path.exists() {
+        return;
+    }
+    let template_bytes = std::fs::read(template_path).unwrap();
+    let result = __private::build_docx_bytes(
+        &template_bytes,
+        &[("{ firstName }", "Test"), ("{ productName }", "Lib")],
+    )
+    .unwrap();
+
+    assert!(!result.is_empty());
+    let cursor = Cursor::new(&result);
+    let archive = zip::ZipArchive::new(cursor).expect("output should be a valid zip");
+    assert!(!archive.is_empty());
+}
+
+#[test]
+fn escape_xml_special_characters() {
+    let xml = r#"<w:t>{Name}</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "Alice & Bob")]);
+    assert_eq!(result, r#"<w:t>Alice &amp; Bob</w:t>"#);
+
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "<script>")]);
+    assert_eq!(result, r#"<w:t>&lt;script&gt;</w:t>"#);
+
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "a < b & c > d")]);
+    assert_eq!(result, r#"<w:t>a &lt; b &amp; c &gt; d</w:t>"#);
+
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", r#"She said "hello""#)]);
+    assert_eq!(result, r#"<w:t>She said &quot;hello&quot;</w:t>"#);
+
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "it's")]);
+    assert_eq!(result, r#"<w:t>it&apos;s</w:t>"#);
+}
+
+#[test]
+fn escape_xml_split_across_runs() {
+    let xml = r#"<w:t>{Na</w:t><w:t>me}</w:t>"#;
+    let result = replace_placeholders_in_xml(xml, &[("{Name}", "A&B")]);
+    assert_eq!(result, r#"<w:t>A&amp;B</w:t><w:t></w:t>"#);
+}
+
+#[test]
+fn escape_xml_in_headfoottest_template() {
+    let template_path = Path::new("../test-crate/templates/HeadFootTest.docx");
+    if !template_path.exists() {
+        return;
+    }
+    let template_bytes = std::fs::read(template_path).unwrap();
+    let result = __private::build_docx_bytes(
+        &template_bytes,
+        &[
+            ("{header}", "Tom & Jerry"),
+            ("{foo}", "x < y"),
+            ("{ foo }", "x < y"),
+            ("{  foo  }", "x < y"),
+            ("{top}", "A > B"),
+            ("{bottom}", "C & D"),
+        ],
+    )
+    .unwrap();
+
+    let cursor = Cursor::new(&result);
+    let mut archive = zip::ZipArchive::new(cursor).unwrap();
+    let mut doc_xml = String::new();
+    archive
+        .by_name("word/document.xml")
+        .unwrap()
+        .read_to_string(&mut doc_xml)
+        .unwrap();
+
+    assert!(
+        !doc_xml.contains("Tom & Jerry"),
+        "raw ampersand should be escaped"
+    );
+    assert!(
+        doc_xml.contains("Tom &amp; Jerry"),
+        "escaped value should be present"
+    );
+    assert!(
+        !doc_xml.contains("x < y"),
+        "raw less-than should be escaped"
+    );
+}
+
+#[test]
+fn build_docx_bytes_replaces_content() {
+    let template_path = Path::new("../test-crate/templates/HelloWorld.docx");
+    if !template_path.exists() {
+        return;
+    }
+    let template_bytes = std::fs::read(template_path).unwrap();
+    let result = __private::build_docx_bytes(
+        &template_bytes,
+        &[("{ firstName }", "Alice"), ("{ productName }", "Docxide")],
+    )
+    .unwrap();
+
+    let cursor = Cursor::new(&result);
+    let mut archive = zip::ZipArchive::new(cursor).unwrap();
+    let mut doc_xml = String::new();
+    archive
+        .by_name("word/document.xml")
+        .unwrap()
+        .read_to_string(&mut doc_xml)
+        .unwrap();
+    assert!(doc_xml.contains("Alice"));
+    assert!(doc_xml.contains("Docxide"));
+    assert!(!doc_xml.contains("firstName"));
+    assert!(!doc_xml.contains("productName"));
+}
