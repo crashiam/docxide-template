@@ -7,25 +7,8 @@ use crate::errors::TemplateError;
 
 type Replacement<'a> = (&'a str, &'a str);
 
-pub trait DocxTemplate {
-    fn template_path(&self) -> &Path;
-    fn replacements(&self) -> Vec<Replacement<'_>>;
-}
-
 pub mod __private {
     use super::*;
-
-    pub fn save_docx<T: DocxTemplate, P: AsRef<Path>>(
-        template: &T,
-        output_path: P,
-    ) -> Result<(), TemplateError> {
-        let template_bytes = std::fs::read(template.template_path())?;
-        save_docx_bytes(
-            &template_bytes,
-            output_path.as_ref(),
-            &template.replacements(),
-        )
-    }
 
     pub fn build_docx_bytes(
         template_bytes: &[u8],
