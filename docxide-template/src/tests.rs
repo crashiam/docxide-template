@@ -177,7 +177,7 @@ fn replace_headfoottest_template() {
         return;
     }
     let template_bytes = std::fs::read(template_path).unwrap();
-    let result = __private::build_docx_bytes(
+    let result = build_docx_bytes(
         &template_bytes,
         &[
             ("{header}", "TITLE"),
@@ -217,7 +217,7 @@ fn build_docx_bytes_produces_valid_zip() {
         return;
     }
     let template_bytes = std::fs::read(template_path).unwrap();
-    let result = __private::build_docx_bytes(
+    let result = build_docx_bytes(
         &template_bytes,
         &[("{ firstName }", "Test"), ("{ productName }", "Lib")],
     )
@@ -262,7 +262,7 @@ fn escape_xml_in_headfoottest_template() {
         return;
     }
     let template_bytes = std::fs::read(template_path).unwrap();
-    let result = __private::build_docx_bytes(
+    let result = build_docx_bytes(
         &template_bytes,
         &[
             ("{header}", "Tom & Jerry"),
@@ -305,7 +305,7 @@ fn build_docx_bytes_replaces_content() {
         return;
     }
     let template_bytes = std::fs::read(template_path).unwrap();
-    let result = __private::build_docx_bytes(
+    let result = build_docx_bytes(
         &template_bytes,
         &[("{ firstName }", "Alice"), ("{ productName }", "Docxide")],
     )

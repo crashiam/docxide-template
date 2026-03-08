@@ -7,55 +7,51 @@ use crate::errors::TemplateError;
 
 type Replacement<'a> = (&'a str, &'a str);
 
-pub mod __private {
-    use super::*;
+pub fn build_docx_bytes(
+    template_bytes: &[u8],
+    replacements: &[Replacement<'_>],
+) -> Result<Vec<u8>, TemplateError> {
+    let cursor = Cursor::new(template_bytes);
+    let mut archive = zip::read::ZipArchive::new(cursor)?;
 
-    pub fn build_docx_bytes(
-        template_bytes: &[u8],
-        replacements: &[Replacement<'_>],
-    ) -> Result<Vec<u8>, TemplateError> {
-        let cursor = Cursor::new(template_bytes);
-        let mut archive = zip::read::ZipArchive::new(cursor)?;
+    let mut output_buf = Cursor::new(Vec::new());
+    let mut zip_writer = zip::write::ZipWriter::new(&mut output_buf);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated)
+        .compression_level(Some(6));
 
-        let mut output_buf = Cursor::new(Vec::new());
-        let mut zip_writer = zip::write::ZipWriter::new(&mut output_buf);
-        let options = zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated)
-            .compression_level(Some(6));
+    for i in 0..archive.len() {
+        let mut file = archive.by_index(i)?;
+        let file_name = file.name().to_string();
 
-        for i in 0..archive.len() {
-            let mut file = archive.by_index(i)?;
-            let file_name = file.name().to_string();
+        let mut contents = Vec::new();
+        file.read_to_end(&mut contents)?;
 
-            let mut contents = Vec::new();
-            file.read_to_end(&mut contents)?;
-
-            if file_name.ends_with(".xml") || file_name.ends_with(".rels") {
-                let xml = String::from_utf8(contents)?;
-                let replaced = replace_placeholders_in_xml(&xml, replacements);
-                contents = replaced.into_bytes();
-            }
-
-            zip_writer.start_file(&file_name, options)?;
-            zip_writer.write_all(&contents)?;
+        if file_name.ends_with(".xml") || file_name.ends_with(".rels") {
+            let xml = String::from_utf8(contents)?;
+            let replaced = replace_placeholders_in_xml(&xml, replacements);
+            contents = replaced.into_bytes();
         }
 
-        zip_writer.finish()?;
-        Ok(output_buf.into_inner())
+        zip_writer.start_file(&file_name, options)?;
+        zip_writer.write_all(&contents)?;
     }
 
-    pub fn save_docx_bytes(
-        template_bytes: &[u8],
-        output_path: &Path,
-        replacements: &[Replacement<'_>],
-    ) -> Result<(), TemplateError> {
-        let bytes = build_docx_bytes(template_bytes, replacements)?;
-        if let Some(parent) = output_path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(output_path, bytes)?;
-        Ok(())
+    zip_writer.finish()?;
+    Ok(output_buf.into_inner())
+}
+
+pub fn save_docx_bytes(
+    template_bytes: &[u8],
+    output_path: &Path,
+    replacements: &[Replacement<'_>],
+) -> Result<(), TemplateError> {
+    let bytes = build_docx_bytes(template_bytes, replacements)?;
+    if let Some(parent) = output_path.parent() {
+        std::fs::create_dir_all(parent)?;
     }
+    std::fs::write(output_path, bytes)?;
+    Ok(())
 }
 
 fn escape_xml(s: &str) -> String {
