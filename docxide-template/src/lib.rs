@@ -1,11 +1,3 @@
-//! Type-safe `.docx` template engine.
-//!
-//! Use [`generate_templates!`] to scan a directory of `.docx` files at compile time
-//! and generate a struct per template. See the [README](https://github.com/sverrejb/docxide-template)
-//! for full usage instructions.
-
-pub use docxide_template_derive::generate_templates;
-
 use std::io::{Cursor, Read, Write};
 use std::path::Path;
 
