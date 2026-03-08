@@ -29,7 +29,9 @@ impl std::error::Error for TemplateError {
 }
 
 impl From<std::io::Error> for TemplateError {
-    fn from(e: std::io::Error) -> Self { Self::Io(e) }
+    fn from(e: std::io::Error) -> Self {
+        Self::Io(e)
+    }
 }
 
 impl From<zip::result::ZipError> for TemplateError {
@@ -42,7 +44,9 @@ impl From<zip::result::ZipError> for TemplateError {
 }
 
 impl From<std::string::FromUtf8Error> for TemplateError {
-    fn from(e: std::string::FromUtf8Error) -> Self { Self::InvalidTemplate(e.to_string()) }
+    fn from(e: std::string::FromUtf8Error) -> Self {
+        Self::InvalidTemplate(e.to_string())
+    }
 }
 
 #[doc(hidden)]
@@ -62,7 +66,11 @@ pub mod __private {
         output_path: P,
     ) -> Result<(), TemplateError> {
         let template_bytes = std::fs::read(template.template_path())?;
-        save_docx_bytes(&template_bytes, output_path.as_ref(), &template.replacements())
+        save_docx_bytes(
+            &template_bytes,
+            output_path.as_ref(),
+            &template.replacements(),
+        )
     }
 
     pub fn build_docx_bytes(
@@ -153,7 +161,8 @@ fn replace_placeholders_in_xml(xml: &str, replacements: &[(&str, &str)]) -> Stri
         })
         .collect();
 
-    let mut span_replacements: Vec<Vec<(usize, usize, String)>> = vec![Vec::new(); text_spans.len()];
+    let mut span_replacements: Vec<Vec<(usize, usize, String)>> =
+        vec![Vec::new(); text_spans.len()];
     for &(placeholder, value) in replacements {
         let mut start = 0;
         while let Some(found) = concatenated[start..].find(placeholder) {
@@ -168,10 +177,18 @@ fn replace_placeholders_in_xml(xml: &str, replacements: &[(&str, &str)]) -> Stri
             let end_off_exclusive = offset_map[match_end - 1].1 + 1;
 
             if start_span == end_span {
-                span_replacements[start_span].push((start_off, end_off_exclusive, escape_xml(value)));
+                span_replacements[start_span].push((
+                    start_off,
+                    end_off_exclusive,
+                    escape_xml(value),
+                ));
             } else {
                 let first_span_text = &text_spans[start_span].2;
-                span_replacements[start_span].push((start_off, first_span_text.len(), escape_xml(value)));
+                span_replacements[start_span].push((
+                    start_off,
+                    first_span_text.len(),
+                    escape_xml(value),
+                ));
                 for mid in (start_span + 1)..end_span {
                     let mid_len = text_spans[mid].2.len();
                     span_replacements[mid].push((0, mid_len, String::new()));
@@ -189,9 +206,19 @@ fn replace_placeholders_in_xml(xml: &str, replacements: &[(&str, &str)]) -> Stri
         reps.sort_by(|a, b| b.0.cmp(&a.0));
         for (from, to, replacement) in reps {
             let safe_to = to.min(span_text.len());
-            span_text = format!("{}{}{}", &span_text[..from], replacement, &span_text[safe_to..]);
+            span_text = format!(
+                "{}{}{}",
+                &span_text[..from],
+                replacement,
+                &span_text[safe_to..]
+            );
         }
-        result = format!("{}{}{}", &result[..*content_start], span_text, &result[*content_end..]);
+        result = format!(
+            "{}{}{}",
+            &result[..*content_start],
+            span_text,
+            &result[*content_end..]
+        );
     }
 
     result
@@ -225,20 +252,15 @@ mod tests {
     #[test]
     fn replace_both_whitespace_variants() {
         let xml = r#"<w:t>{Name} and { Name }</w:t>"#;
-        let result = replace_placeholders_in_xml(
-            xml,
-            &[("{Name}", "Alice"), ("{ Name }", "Alice")],
-        );
+        let result =
+            replace_placeholders_in_xml(xml, &[("{Name}", "Alice"), ("{ Name }", "Alice")]);
         assert_eq!(result, r#"<w:t>Alice and Alice</w:t>"#);
     }
 
     #[test]
     fn replace_multiple_placeholders() {
         let xml = r#"<w:t>Hello {First} {Last}!</w:t>"#;
-        let result = replace_placeholders_in_xml(
-            xml,
-            &[("{First}", "Alice"), ("{Last}", "Smith")],
-        );
+        let result = replace_placeholders_in_xml(xml, &[("{First}", "Alice"), ("{Last}", "Smith")]);
         assert_eq!(result, r#"<w:t>Hello Alice Smith!</w:t>"#);
     }
 
@@ -295,10 +317,7 @@ mod tests {
             r#"<w:r><w:t xml:space="preserve"> </w:t></w:r>"#,
             r#"<w:r><w:t>}</w:t></w:r>"#,
         );
-        let result = replace_placeholders_in_xml(
-            xml,
-            &[("{foo}", "bar"), ("{ foo }", "bar")],
-        );
+        let result = replace_placeholders_in_xml(xml, &[("{foo}", "bar"), ("{ foo }", "bar")]);
         // Both {foo} and { foo } should be replaced
         assert!(
             !result.contains("foo"),
@@ -409,9 +428,15 @@ mod tests {
             .read_to_string(&mut doc_xml)
             .unwrap();
 
-        assert!(!doc_xml.contains("{header}"), "header placeholder not replaced");
+        assert!(
+            !doc_xml.contains("{header}"),
+            "header placeholder not replaced"
+        );
         assert!(!doc_xml.contains("{foo}"), "foo placeholder not replaced");
-        assert!(!doc_xml.contains("{ foo }"), "spaced foo placeholder not replaced");
+        assert!(
+            !doc_xml.contains("{ foo }"),
+            "spaced foo placeholder not replaced"
+        );
     }
 
     #[test]
@@ -488,9 +513,18 @@ mod tests {
             .read_to_string(&mut doc_xml)
             .unwrap();
 
-        assert!(!doc_xml.contains("Tom & Jerry"), "raw ampersand should be escaped");
-        assert!(doc_xml.contains("Tom &amp; Jerry"), "escaped value should be present");
-        assert!(!doc_xml.contains("x < y"), "raw less-than should be escaped");
+        assert!(
+            !doc_xml.contains("Tom & Jerry"),
+            "raw ampersand should be escaped"
+        );
+        assert!(
+            doc_xml.contains("Tom &amp; Jerry"),
+            "escaped value should be present"
+        );
+        assert!(
+            !doc_xml.contains("x < y"),
+            "raw less-than should be escaped"
+        );
     }
 
     #[test]
