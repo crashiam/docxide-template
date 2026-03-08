@@ -1,11 +1,10 @@
 [package]
 name = "test-crate"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [dependencies]
-docxide-pdf = { path = "../../docxside-pdf" }
 docxide-template = { path = "../docxide-template" }
 
 [dev-dependencies]
