@@ -430,7 +430,7 @@ mod tests {
         assert!(!result.is_empty());
         let cursor = Cursor::new(&result);
         let archive = zip::ZipArchive::new(cursor).expect("output should be a valid zip");
-        assert!(archive.len() > 0);
+        assert!(!archive.is_empty());
     }
 
     #[test]
