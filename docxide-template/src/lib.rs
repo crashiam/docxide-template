@@ -5,17 +5,13 @@ use std::path::Path;
 
 use crate::errors::TemplateError;
 
-#[doc(hidden)]
-pub trait DocxTemplate: __private::Sealed {
+pub trait DocxTemplate {
     fn template_path(&self) -> &Path;
     fn replacements(&self) -> Vec<(&str, &str)>;
 }
 
-#[doc(hidden)]
 pub mod __private {
     use super::*;
-
-    pub trait Sealed {}
 
     pub fn save_docx<T: DocxTemplate, P: AsRef<Path>>(
         template: &T,
