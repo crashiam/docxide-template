@@ -5,9 +5,11 @@ use std::path::Path;
 
 use crate::errors::TemplateError;
 
+type Replacement<'a> = (&'a str, &'a str);
+
 pub trait DocxTemplate {
     fn template_path(&self) -> &Path;
-    fn replacements(&self) -> Vec<(&str, &str)>;
+    fn replacements(&self) -> Vec<Replacement<'_>>;
 }
 
 pub mod __private {
@@ -27,7 +29,7 @@ pub mod __private {
 
     pub fn build_docx_bytes(
         template_bytes: &[u8],
-        replacements: &[(&str, &str)],
+        replacements: &[Replacement<'_>],
     ) -> Result<Vec<u8>, TemplateError> {
         let cursor = Cursor::new(template_bytes);
         let mut archive = zip::read::ZipArchive::new(cursor)?;
@@ -62,7 +64,7 @@ pub mod __private {
     pub fn save_docx_bytes(
         template_bytes: &[u8],
         output_path: &Path,
-        replacements: &[(&str, &str)],
+        replacements: &[Replacement<'_>],
     ) -> Result<(), TemplateError> {
         let bytes = build_docx_bytes(template_bytes, replacements)?;
         if let Some(parent) = output_path.parent() {
@@ -81,7 +83,7 @@ fn escape_xml(s: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-fn replace_placeholders_in_xml(xml: &str, replacements: &[(&str, &str)]) -> String {
+fn replace_placeholders_in_xml(xml: &str, replacements: &[Replacement<'_>]) -> String {
     let mut text_spans: Vec<(usize, usize, String)> = Vec::new();
     let mut search_start = 0;
     while let Some(tag_start) = xml[search_start..].find("<w:t") {
@@ -115,6 +117,7 @@ fn replace_placeholders_in_xml(xml: &str, replacements: &[(&str, &str)]) -> Stri
 
     let mut span_replacements: Vec<Vec<(usize, usize, String)>> =
         vec![Vec::new(); text_spans.len()];
+
     for &(placeholder, value) in replacements {
         let mut start = 0;
         while let Some(found) = concatenated[start..].find(placeholder) {
