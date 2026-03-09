@@ -54,6 +54,16 @@ pub fn save_docx_bytes(
     Ok(())
 }
 
+struct Span {
+    start: usize,
+    end: usize,
+    text: String,
+}
+
+const TAG_START_OPEN: &str = "<w:t";
+const TAG_START_CLOSE: &str = ">";
+const TAG_END: &str = "</w:t>";
+
 fn escape_xml(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -63,35 +73,40 @@ fn escape_xml(s: &str) -> String {
 }
 
 fn replace_placeholders_in_xml(xml: &str, replacements: &[Replacement<'_>]) -> String {
-    let mut text_spans: Vec<(usize, usize, String)> = Vec::new();
+    let mut text_spans: Vec<Span> = Vec::new();
     let mut search_start = 0;
-    while let Some(tag_start) = xml[search_start..].find("<w:t") {
+
+    while let Some(tag_start) = xml[search_start..].find(TAG_START_OPEN) {
         let tag_start = search_start + tag_start;
-        let content_start = match xml[tag_start..].find('>') {
+
+        let content_start = match xml[tag_start..].find(TAG_START_CLOSE) {
             Some(pos) => tag_start + pos + 1,
             None => break,
         };
-        let content_end = match xml[content_start..].find("</w:t>") {
+        let content_end = match xml[content_start..].find(TAG_END) {
             Some(pos) => content_start + pos,
             None => break,
         };
-        let text = xml[content_start..content_end].to_string();
-        text_spans.push((content_start, content_end, text));
-        search_start = content_end + 6;
+
+        text_spans.push(Span {
+            start: content_start,
+            end: content_end,
+            text: xml[content_start..content_end].to_string(),
+        });
+
+        search_start = content_end + TAG_END.len();
     }
 
     if text_spans.is_empty() {
         return xml.to_string();
     }
 
-    let concatenated: String = text_spans.iter().map(|(_, _, t)| t.as_str()).collect();
+    let concatenated: String = text_spans.iter().map(|s| s.text.clone()).collect();
 
     let offset_map: Vec<(usize, usize)> = text_spans
         .iter()
         .enumerate()
-        .flat_map(|(span_idx, (_, _, text))| {
-            (0..text.len()).map(move |char_offset| (span_idx, char_offset))
-        })
+        .flat_map(|(span_idx, s)| (0..s.text.len()).map(move |char_offset| (span_idx, char_offset)))
         .collect();
 
     let mut span_replacements: Vec<Vec<(usize, usize, String)>> =
@@ -117,14 +132,14 @@ fn replace_placeholders_in_xml(xml: &str, replacements: &[Replacement<'_>]) -> S
                     escape_xml(value),
                 ));
             } else {
-                let first_span_text = &text_spans[start_span].2;
+                let first_span_text = &text_spans[start_span].text;
                 span_replacements[start_span].push((
                     start_off,
                     first_span_text.len(),
                     escape_xml(value),
                 ));
                 for mid in (start_span + 1)..end_span {
-                    let mid_len = text_spans[mid].2.len();
+                    let mid_len = text_spans[mid].text.len();
                     span_replacements[mid].push((0, mid_len, String::new()));
                 }
                 span_replacements[end_span].push((0, end_off_exclusive, String::new()));
@@ -134,8 +149,8 @@ fn replace_placeholders_in_xml(xml: &str, replacements: &[Replacement<'_>]) -> S
     }
 
     let mut result = xml.to_string();
-    for (span_idx, (content_start, content_end, _)) in text_spans.iter().enumerate().rev() {
-        let mut span_text = result[*content_start..*content_end].to_string();
+    for (span_idx, content) in text_spans.iter().enumerate().rev() {
+        let mut span_text = result[content.start..content.end].to_string();
         let mut reps = span_replacements[span_idx].clone();
         reps.sort_by(|a, b| b.0.cmp(&a.0));
         for (from, to, replacement) in reps {
@@ -149,9 +164,9 @@ fn replace_placeholders_in_xml(xml: &str, replacements: &[Replacement<'_>]) -> S
         }
         result = format!(
             "{}{}{}",
-            &result[..*content_start],
+            &result[..content.start],
             span_text,
-            &result[*content_end..]
+            &result[content.end..]
         );
     }
 
