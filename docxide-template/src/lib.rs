@@ -54,6 +54,7 @@ pub fn save_docx_bytes(
     Ok(())
 }
 
+#[derive(Clone)]
 struct Span {
     start: usize,
     end: usize,
@@ -73,44 +74,78 @@ fn escape_xml(s: &str) -> String {
 }
 
 fn replace_placeholders_in_xml(xml: &str, replacements: &[Replacement<'_>]) -> String {
-    let mut text_spans: Vec<Span> = Vec::new();
-    let mut search_start = 0;
+    let corpus = parse_xml(xml);
 
-    while let Some(tag_start) = xml[search_start..].find(TAG_START_OPEN) {
-        let tag_start = search_start + tag_start;
-
-        let content_start = match xml[tag_start..].find(TAG_START_CLOSE) {
-            Some(pos) => tag_start + pos + 1,
-            None => break,
-        };
-        let content_end = match xml[content_start..].find(TAG_END) {
-            Some(pos) => content_start + pos,
-            None => break,
-        };
-
-        text_spans.push(Span {
-            start: content_start,
-            end: content_end,
-            text: xml[content_start..content_end].to_string(),
-        });
-
-        search_start = content_end + TAG_END.len();
-    }
-
-    if text_spans.is_empty() {
+    if corpus.is_empty() {
         return xml.to_string();
     }
 
-    let concatenated: String = text_spans.iter().map(|s| s.text.clone()).collect();
+    let span_replacements = parse_corpus(&corpus, replacements);
 
-    let offset_map: Vec<(usize, usize)> = text_spans
+    let mut result = xml.to_string();
+    for (span_idx, content) in corpus.iter().enumerate().rev() {
+        let mut span_text = result[content.start..content.end].to_string();
+        let mut reps = span_replacements[span_idx].clone();
+        reps.sort_by(|a, b| b.start.cmp(&a.start));
+
+        for rep in reps {
+            let safe_to = rep.end.min(span_text.len());
+            span_text = format!(
+                "{}{}{}",
+                &span_text[..rep.start],
+                rep.text,
+                &span_text[safe_to..]
+            );
+        }
+
+        result = format!(
+            "{}{}{}",
+            &result[..content.start],
+            span_text,
+            &result[content.end..]
+        );
+    }
+
+    result
+}
+
+fn parse_xml(xml: &str) -> Vec<Span> {
+    let mut corpus: Vec<Span> = Vec::new();
+    let mut start = 0;
+
+    while let Some(pos_tag_start) = xml[start..].find(TAG_START_OPEN) {
+        let pos_tag_start = start + pos_tag_start;
+
+        let pos_content_start = match xml[pos_tag_start..].find(TAG_START_CLOSE) {
+            Some(pos) => pos_tag_start + pos + 1,
+            None => break,
+        };
+        let pos_content_end = match xml[pos_content_start..].find(TAG_END) {
+            Some(pos) => pos_content_start + pos,
+            None => break,
+        };
+
+        corpus.push(Span {
+            start: pos_content_start,
+            end: pos_content_end,
+            text: xml[pos_content_start..pos_content_end].to_string(),
+        });
+
+        start = pos_content_end + TAG_END.len();
+    }
+
+    corpus
+}
+
+fn parse_corpus(corpus: &[Span], replacements: &[Replacement<'_>]) -> Vec<Vec<Span>> {
+    let mut span_replacements: Vec<Vec<Span>> = vec![Vec::new(); corpus.len()];
+    let concatenated: String = corpus.iter().map(|corp| corp.text.clone()).collect();
+
+    let offset_map: Vec<(usize, usize)> = corpus
         .iter()
         .enumerate()
         .flat_map(|(span_idx, s)| (0..s.text.len()).map(move |char_offset| (span_idx, char_offset)))
         .collect();
-
-    let mut span_replacements: Vec<Vec<(usize, usize, String)>> =
-        vec![Vec::new(); text_spans.len()];
 
     for &(placeholder, value) in replacements {
         let mut start = 0;
@@ -126,51 +161,37 @@ fn replace_placeholders_in_xml(xml: &str, replacements: &[Replacement<'_>]) -> S
             let end_off_exclusive = offset_map[match_end - 1].1 + 1;
 
             if start_span == end_span {
-                span_replacements[start_span].push((
-                    start_off,
-                    end_off_exclusive,
-                    escape_xml(value),
-                ));
+                span_replacements[start_span].push(Span {
+                    start: start_off,
+                    end: end_off_exclusive,
+                    text: escape_xml(value),
+                });
             } else {
-                let first_span_text = &text_spans[start_span].text;
-                span_replacements[start_span].push((
-                    start_off,
-                    first_span_text.len(),
-                    escape_xml(value),
-                ));
+                let first_span_text = &corpus[start_span].text;
+                span_replacements[start_span].push(Span {
+                    start: start_off,
+                    end: first_span_text.len(),
+                    text: escape_xml(value),
+                });
                 for mid in (start_span + 1)..end_span {
-                    let mid_len = text_spans[mid].text.len();
-                    span_replacements[mid].push((0, mid_len, String::new()));
+                    let mid_len = corpus[mid].text.len();
+                    span_replacements[mid].push(Span {
+                        start: 0,
+                        end: mid_len,
+                        text: String::new(),
+                    });
                 }
-                span_replacements[end_span].push((0, end_off_exclusive, String::new()));
+                span_replacements[end_span].push(Span {
+                    start: 0,
+                    end: end_off_exclusive,
+                    text: String::new(),
+                });
             }
             start = match_end;
         }
     }
 
-    let mut result = xml.to_string();
-    for (span_idx, content) in text_spans.iter().enumerate().rev() {
-        let mut span_text = result[content.start..content.end].to_string();
-        let mut reps = span_replacements[span_idx].clone();
-        reps.sort_by(|a, b| b.0.cmp(&a.0));
-        for (from, to, replacement) in reps {
-            let safe_to = to.min(span_text.len());
-            span_text = format!(
-                "{}{}{}",
-                &span_text[..from],
-                replacement,
-                &span_text[safe_to..]
-            );
-        }
-        result = format!(
-            "{}{}{}",
-            &result[..content.start],
-            span_text,
-            &result[content.end..]
-        );
-    }
-
-    result
+    span_replacements
 }
 
 #[cfg(test)]
