@@ -7,7 +7,7 @@ use crate::errors::TemplateError;
 
 type Replacement<'a> = (&'a str, &'a str);
 
-pub fn build_docx_bytes(
+pub fn render(
     template_bytes: &[u8],
     replacements: &[Replacement<'_>],
 ) -> Result<Vec<u8>, TemplateError> {
@@ -41,12 +41,12 @@ pub fn build_docx_bytes(
     Ok(output_buf.into_inner())
 }
 
-pub fn save_docx_bytes(
+pub fn save(
     template_bytes: &[u8],
     output_path: &Path,
     replacements: &[Replacement<'_>],
 ) -> Result<(), TemplateError> {
-    let bytes = build_docx_bytes(template_bytes, replacements)?;
+    let bytes = render(template_bytes, replacements)?;
     if let Some(parent) = output_path.parent() {
         std::fs::create_dir_all(parent)?;
     }

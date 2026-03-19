@@ -177,7 +177,7 @@ fn replace_headfoottest_template() {
         return;
     }
     let template_bytes = std::fs::read(template_path).unwrap();
-    let result = build_docx_bytes(
+    let result = render(
         &template_bytes,
         &[
             ("{header}", "TITLE"),
@@ -211,13 +211,13 @@ fn replace_headfoottest_template() {
 }
 
 #[test]
-fn build_docx_bytes_produces_valid_zip() {
+fn render_produces_valid_zip() {
     let template_path = Path::new("../test-crate/templates/HelloWorld.docx");
     if !template_path.exists() {
         return;
     }
     let template_bytes = std::fs::read(template_path).unwrap();
-    let result = build_docx_bytes(
+    let result = render(
         &template_bytes,
         &[("{ firstName }", "Test"), ("{ productName }", "Lib")],
     )
@@ -262,7 +262,7 @@ fn escape_xml_in_headfoottest_template() {
         return;
     }
     let template_bytes = std::fs::read(template_path).unwrap();
-    let result = build_docx_bytes(
+    let result = render(
         &template_bytes,
         &[
             ("{header}", "Tom & Jerry"),
@@ -299,13 +299,13 @@ fn escape_xml_in_headfoottest_template() {
 }
 
 #[test]
-fn build_docx_bytes_replaces_content() {
+fn render_replaces_content() {
     let template_path = Path::new("../test-crate/templates/HelloWorld.docx");
     if !template_path.exists() {
         return;
     }
     let template_bytes = std::fs::read(template_path).unwrap();
-    let result = build_docx_bytes(
+    let result = render(
         &template_bytes,
         &[("{ firstName }", "Alice"), ("{ productName }", "Docxide")],
     )
