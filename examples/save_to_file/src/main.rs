@@ -4,12 +4,12 @@ use std::path::Path;
 fn main() {
     let ctxs = vec![
         vec![
-            ("{{ first_name }}", "Maria"),
-            ("{{ product_name }}", "lovely"),
+            ("{{ first_name }}", "Maria").into(),
+            ("{{ product_name }}", "lovely").into(),
         ],
         vec![
-            ("{{ first_name }}", "Mario"),
-            ("{{ product_name }}", "awesome"),
+            ("{{ first_name }}", "Mario").into(),
+            ("{{ product_name }}", "awesome").into(),
         ],
     ];
 
@@ -22,7 +22,7 @@ fn main() {
     for ctx in ctxs {
         context.render(&ctx).unwrap();
         context
-            .save(&output.join(ctx[0].1).with_extension("docx"))
+            .save(&output.join(ctx[0].value).with_extension("docx"))
             .unwrap();
     }
 }

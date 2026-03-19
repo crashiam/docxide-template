@@ -4,7 +4,19 @@ mod parser;
 use std::io::{Cursor, Read, Write};
 use std::path::Path;
 
-type Replacement<'a> = (&'a str, &'a str);
+pub struct Pair<'a> {
+    pub placeholder: &'a str,
+    pub value: &'a str,
+}
+
+impl<'a> From<(&'a str, &'a str)> for Pair<'a> {
+    fn from(tuple: (&'a str, &'a str)) -> Self {
+        Pair {
+            placeholder: tuple.0,
+            value: tuple.1,
+        }
+    }
+}
 
 pub struct Context {
     rendered_bytes: Vec<u8>,
@@ -23,10 +35,7 @@ impl Context {
         })
     }
 
-    pub fn render(
-        &mut self,
-        replacements: &[Replacement<'_>],
-    ) -> Result<(), errors::TemplateError> {
+    pub fn render(&mut self, pairs: &[Pair]) -> Result<(), errors::TemplateError> {
         let mut output_buf = Cursor::new(Vec::new());
         let mut zip_writer = zip::write::ZipWriter::new(&mut output_buf);
         let options = zip::write::SimpleFileOptions::default()
@@ -42,7 +51,7 @@ impl Context {
 
             if file_name.ends_with(".xml") || file_name.ends_with(".rels") {
                 let xml = String::from_utf8(contents)?;
-                let replaced = parser::replace_placeholders_in_xml(&xml, replacements);
+                let replaced = parser::replace_placeholders_in_xml(&xml, pairs);
                 contents = replaced.into_bytes();
             }
 

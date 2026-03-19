@@ -1,4 +1,4 @@
-use crate::Replacement;
+use crate::Pair;
 
 #[derive(Clone)]
 struct Span {
@@ -19,14 +19,14 @@ fn escape_xml(s: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-pub(crate) fn replace_placeholders_in_xml(xml: &str, replacements: &[Replacement<'_>]) -> String {
+pub(crate) fn replace_placeholders_in_xml(xml: &str, pairs: &[Pair]) -> String {
     let corpus = parse_xml(xml);
 
     if corpus.is_empty() {
         return xml.to_string();
     }
 
-    let span_replacements = parse_corpus(&corpus, replacements);
+    let span_replacements = parse_corpus(&corpus, pairs);
 
     let mut result = xml.to_string();
     for (span_idx, content) in corpus.iter().enumerate().rev() {
@@ -83,7 +83,7 @@ fn parse_xml(xml: &str) -> Vec<Span> {
     corpus
 }
 
-fn parse_corpus(corpus: &[Span], replacements: &[Replacement<'_>]) -> Vec<Vec<Span>> {
+fn parse_corpus(corpus: &[Span], pairs: &[Pair]) -> Vec<Vec<Span>> {
     let mut span_replacements: Vec<Vec<Span>> = vec![Vec::new(); corpus.len()];
     let concatenated: String = corpus.iter().map(|corp| corp.text.clone()).collect();
 
@@ -93,11 +93,11 @@ fn parse_corpus(corpus: &[Span], replacements: &[Replacement<'_>]) -> Vec<Vec<Sp
         .flat_map(|(span_idx, s)| (0..s.text.len()).map(move |char_offset| (span_idx, char_offset)))
         .collect();
 
-    for &(placeholder, value) in replacements {
+    for pair in pairs {
         let mut start = 0;
-        while let Some(found) = concatenated[start..].find(placeholder) {
+        while let Some(found) = concatenated[start..].find(pair.placeholder) {
             let match_start = start + found;
-            let match_end = match_start + placeholder.len();
+            let match_end = match_start + pair.placeholder.len();
             if match_start >= offset_map.len() || match_end > offset_map.len() {
                 break;
             }
@@ -110,14 +110,14 @@ fn parse_corpus(corpus: &[Span], replacements: &[Replacement<'_>]) -> Vec<Vec<Sp
                 span_replacements[start_span].push(Span {
                     start: start_off,
                     end: end_off_exclusive,
-                    text: escape_xml(value),
+                    text: escape_xml(pair.value),
                 });
             } else {
                 let first_span_text = &corpus[start_span].text;
                 span_replacements[start_span].push(Span {
                     start: start_off,
                     end: first_span_text.len(),
-                    text: escape_xml(value),
+                    text: escape_xml(pair.value),
                 });
                 for mid in (start_span + 1)..end_span {
                     let mid_len = corpus[mid].text.len();
