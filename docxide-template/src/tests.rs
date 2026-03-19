@@ -172,25 +172,26 @@ fn duplicate_replacement_does_not_break_later_spans() {
 
 #[test]
 fn replace_headfoottest_template() {
-    let template_path = Path::new("../test-crate/templates/HeadFootTest.docx");
-    if !template_path.exists() {
+    let template_path = "../test-crate/templates/HeadFootTest.docx";
+    let check_path = Path::new(&template_path);
+    if !check_path.exists() {
         return;
     }
-    let template_bytes = std::fs::read(template_path).unwrap();
-    let result = render(
-        &template_bytes,
-        &[
+
+    let mut context = Context::new(template_path).unwrap();
+
+    context
+        .render(&[
             ("{header}", "TITLE"),
             ("{foo}", "BAR"),
             ("{ foo }", "BAR"),
             ("{  foo  }", "BAR"),
             ("{top}", "TOP"),
             ("{bottom}", "BOT"),
-        ],
-    )
-    .unwrap();
+        ])
+        .unwrap();
 
-    let cursor = Cursor::new(&result);
+    let cursor = Cursor::new(&context.rendered_bytes);
     let mut archive = zip::ZipArchive::new(cursor).unwrap();
     let mut doc_xml = String::new();
     archive
@@ -212,19 +213,20 @@ fn replace_headfoottest_template() {
 
 #[test]
 fn render_produces_valid_zip() {
-    let template_path = Path::new("../test-crate/templates/HelloWorld.docx");
-    if !template_path.exists() {
+    let template_path = "../test-crate/templates/HelloWorld.docx";
+
+    let check_path = Path::new(&template_path);
+    if !check_path.exists() {
         return;
     }
-    let template_bytes = std::fs::read(template_path).unwrap();
-    let result = render(
-        &template_bytes,
-        &[("{ firstName }", "Test"), ("{ productName }", "Lib")],
-    )
-    .unwrap();
+    let mut context = Context::new(template_path).unwrap();
 
-    assert!(!result.is_empty());
-    let cursor = Cursor::new(&result);
+    context
+        .render(&[("{ firstName }", "Test"), ("{ productName }", "Lib")])
+        .unwrap();
+
+    assert!(!context.rendered_bytes.is_empty());
+    let cursor = Cursor::new(&context.rendered_bytes);
     let archive = zip::ZipArchive::new(cursor).expect("output should be a valid zip");
     assert!(!archive.is_empty());
 }
@@ -257,25 +259,26 @@ fn escape_xml_split_across_runs() {
 
 #[test]
 fn escape_xml_in_headfoottest_template() {
-    let template_path = Path::new("../test-crate/templates/HeadFootTest.docx");
-    if !template_path.exists() {
+    let template_path = "../test-crate/templates/HeadFootTest.docx";
+    let check_path = Path::new(&template_path);
+    if !check_path.exists() {
         return;
     }
-    let template_bytes = std::fs::read(template_path).unwrap();
-    let result = render(
-        &template_bytes,
-        &[
+
+    let mut context = Context::new(template_path).unwrap();
+
+    context
+        .render(&[
             ("{header}", "Tom & Jerry"),
             ("{foo}", "x < y"),
             ("{ foo }", "x < y"),
             ("{  foo  }", "x < y"),
             ("{top}", "A > B"),
             ("{bottom}", "C & D"),
-        ],
-    )
-    .unwrap();
+        ])
+        .unwrap();
 
-    let cursor = Cursor::new(&result);
+    let cursor = Cursor::new(&context.rendered_bytes);
     let mut archive = zip::ZipArchive::new(cursor).unwrap();
     let mut doc_xml = String::new();
     archive
@@ -300,18 +303,19 @@ fn escape_xml_in_headfoottest_template() {
 
 #[test]
 fn render_replaces_content() {
-    let template_path = Path::new("../test-crate/templates/HelloWorld.docx");
-    if !template_path.exists() {
+    let template_path = "../test-crate/templates/HelloWorld.docx";
+    let check_path = Path::new(&template_path);
+    if !check_path.exists() {
         return;
     }
-    let template_bytes = std::fs::read(template_path).unwrap();
-    let result = render(
-        &template_bytes,
-        &[("{ firstName }", "Alice"), ("{ productName }", "Docxide")],
-    )
-    .unwrap();
 
-    let cursor = Cursor::new(&result);
+    let mut context = Context::new(template_path).unwrap();
+
+    context
+        .render(&[("{ firstName }", "Alice"), ("{ productName }", "Docxide")])
+        .unwrap();
+
+    let cursor = Cursor::new(&context.rendered_bytes);
     let mut archive = zip::ZipArchive::new(cursor).unwrap();
     let mut doc_xml = String::new();
     archive

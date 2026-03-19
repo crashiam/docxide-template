@@ -1,17 +1,28 @@
-use docxide_template::save;
+use docxide_template::Context;
 use std::path::Path;
 
 fn main() {
-    let ctx = vec![
-        ("{{ first_name }}", "Maria"),
-        ("{{ product_name }}", "awesome"),
+    let ctxs = vec![
+        vec![
+            ("{{ first_name }}", "Maria"),
+            ("{{ product_name }}", "lovely"),
+        ],
+        vec![
+            ("{{ first_name }}", "Mario"),
+            ("{{ product_name }}", "awesome"),
+        ],
     ];
 
-    // The document has this line:
+    // The template has this line:
     // Hello {{ first_name }}! This is a test of the {{ product_name }} crate.
-    let document = Path::new("examples/save_to_file/templates/hello-world.docx");
-    let output = Path::new("output/out.docx");
-    let doc_bytes = std::fs::read(document).unwrap();
+    let template = "examples/save_to_file/templates/hello-world.docx";
+    let output = Path::new("output/");
 
-    save(&doc_bytes, output, &ctx).unwrap();
+    let mut context = Context::new(template).unwrap();
+    for ctx in ctxs {
+        context.render(&ctx).unwrap();
+        context
+            .save(&output.join(ctx[0].1).with_extension("docx"))
+            .unwrap();
+    }
 }

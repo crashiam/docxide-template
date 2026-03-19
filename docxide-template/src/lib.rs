@@ -7,51 +7,61 @@ use crate::errors::TemplateError;
 
 type Replacement<'a> = (&'a str, &'a str);
 
-pub fn render(
-    template_bytes: &[u8],
-    replacements: &[Replacement<'_>],
-) -> Result<Vec<u8>, TemplateError> {
-    let cursor = Cursor::new(template_bytes);
-    let mut archive = zip::read::ZipArchive::new(cursor)?;
-
-    let mut output_buf = Cursor::new(Vec::new());
-    let mut zip_writer = zip::write::ZipWriter::new(&mut output_buf);
-    let options = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated)
-        .compression_level(Some(6));
-
-    for i in 0..archive.len() {
-        let mut file = archive.by_index(i)?;
-        let file_name = file.name().to_string();
-
-        let mut contents = Vec::new();
-        file.read_to_end(&mut contents)?;
-
-        if file_name.ends_with(".xml") || file_name.ends_with(".rels") {
-            let xml = String::from_utf8(contents)?;
-            let replaced = replace_placeholders_in_xml(&xml, replacements);
-            contents = replaced.into_bytes();
-        }
-
-        zip_writer.start_file(&file_name, options)?;
-        zip_writer.write_all(&contents)?;
-    }
-
-    zip_writer.finish()?;
-    Ok(output_buf.into_inner())
+pub struct Context {
+    rendered_bytes: Vec<u8>,
+    archive: zip::ZipArchive<Cursor<Vec<u8>>>,
 }
 
-pub fn save(
-    template_bytes: &[u8],
-    output_path: &Path,
-    replacements: &[Replacement<'_>],
-) -> Result<(), TemplateError> {
-    let bytes = render(template_bytes, replacements)?;
-    if let Some(parent) = output_path.parent() {
-        std::fs::create_dir_all(parent)?;
+impl Context {
+    pub fn new(template: &str) -> Result<Self, TemplateError> {
+        let template_bytes = std::fs::read(template)?;
+        let input_buf = Cursor::new(template_bytes);
+        let archive = zip::read::ZipArchive::new(input_buf)?;
+
+        Ok(Self {
+            rendered_bytes: Vec::new(),
+            archive,
+        })
     }
-    std::fs::write(output_path, bytes)?;
-    Ok(())
+
+    pub fn render(&mut self, replacements: &[Replacement<'_>]) -> Result<(), TemplateError> {
+        let mut output_buf = Cursor::new(Vec::new());
+        let mut zip_writer = zip::write::ZipWriter::new(&mut output_buf);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated)
+            .compression_level(Some(6));
+
+        for i in 0..self.archive.len() {
+            let mut file = self.archive.by_index(i)?;
+            let file_name = file.name().to_string();
+
+            let mut contents = Vec::new();
+            file.read_to_end(&mut contents)?;
+
+            if file_name.ends_with(".xml") || file_name.ends_with(".rels") {
+                let xml = String::from_utf8(contents)?;
+                let replaced = replace_placeholders_in_xml(&xml, replacements);
+                contents = replaced.into_bytes();
+            }
+
+            zip_writer.start_file(&file_name, options)?;
+            zip_writer.write_all(&contents)?;
+        }
+
+        zip_writer.finish()?;
+        self.rendered_bytes = output_buf.into_inner();
+
+        Ok(())
+    }
+
+    pub fn save(&self, output_path: &Path) -> Result<(), TemplateError> {
+        if let Some(parent) = output_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(output_path, &self.rendered_bytes)?;
+
+        Ok(())
+    }
 }
 
 #[derive(Clone)]
