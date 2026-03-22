@@ -10,8 +10,7 @@ fn main() {
     // The template has this line:
     // Hello {{ first_name }}! This is a test of the {{ product_name }} crate.
     let template = "examples/basic/templates/hello-world.docx";
-    let output_dir = Path::new("output/");
-    let filename = output_dir.join("hello-maria.docx");
+    let filename = Path::new("output/").join("hello-maria.docx");
 
     let mut context = Context::new(template).unwrap();
     context.render(&pairs).unwrap();

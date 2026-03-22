@@ -98,7 +98,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "save-to-file"
+name = "multi-file"
 version = "0.1.0"
 dependencies = [
  "docxide-template",

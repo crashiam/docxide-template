@@ -13,7 +13,7 @@ fn main() {
 
     // The template has this line:
     // Hello {{ first_name }}! This is a test of the {{ product_name }} crate.
-    let template = "examples/save_to_file/templates/hello-world.docx";
+    let template = "examples/multi-file/templates/hello-world.docx";
     let output_dir = Path::new("output/");
 
     let mut context = Context::new(template).unwrap();
