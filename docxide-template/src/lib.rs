@@ -9,6 +9,12 @@ pub struct Pair<'a> {
     pub value: &'a str,
 }
 
+impl<'a> Pair<'a> {
+    pub fn new(placeholder: &'a str, value: &'a str) -> Self {
+        Pair { placeholder, value }
+    }
+}
+
 impl<'a> From<(&'a str, &'a str)> for Pair<'a> {
     fn from(tuple: (&'a str, &'a str)) -> Self {
         Pair {
