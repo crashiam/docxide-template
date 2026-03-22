@@ -1,4 +1,4 @@
-use docxide_template::{Context, Pair};
+use docxte::{Context, Pair};
 use std::path::Path;
 
 fn main() {

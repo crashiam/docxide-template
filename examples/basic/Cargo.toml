@@ -5,4 +5,4 @@ edition = "2024"
 publish = false
 
 [dependencies]
-docxide-template = { path = "../../docxide-template" }
+docxte = { path = "../../docxte" }

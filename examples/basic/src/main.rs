@@ -1,9 +1,9 @@
-use docxide_template::{Context, Pair};
+use docxte::{Context, Pair};
 use std::path::Path;
 
 fn main() {
     let pairs = vec![
-        Pair::new("{{ first_name }}", "Maria"),
+        Pair::new("{{ first name }}", "Maria"),
         Pair::new("{{ product_name }}", "lovely"),
     ];
 

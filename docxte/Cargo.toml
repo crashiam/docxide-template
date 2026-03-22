@@ -1,10 +1,10 @@
 [package]
-name = "docxide-template"
+name = "docxte"
 version = "1.1.0"
 edition = "2024"
-description = ".docx template engine — Word templates with {placeholder} patterns"
+description = "A docx template"
 license = "MIT"
-repository = "https://github.com/sverrejb/docxide-template"
+repository = "https://github.com/crashiam/docxte"
 readme = "../README.md"
 keywords = ["docx", "template"]
 categories = ["template-engine", "text-processing"]
