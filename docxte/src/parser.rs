@@ -25,28 +25,28 @@ pub(crate) fn replace_placeholders(xml: &str, pairs: &[Pair]) -> String {
         return xml.to_string();
     }
 
-    let span_replacements = parse_fragments(&fragments, pairs);
-
     let mut xml_string = xml.to_string();
+    let span_replacements = match_replacement(&fragments, pairs);
+
     for (frag_idx, frag) in fragments.iter().enumerate().rev() {
-        let mut span_text = xml_string[frag.start..frag.end].to_string();
+        let mut fragment_text = xml_string[frag.start..frag.end].to_string();
         let mut replacements = span_replacements[frag_idx].clone();
         replacements.sort_by(|a, b| b.start.cmp(&a.start));
 
         for rep in replacements {
-            let rep_end = rep.end.min(span_text.len());
-            span_text = format!(
+            let rep_end = rep.end.min(fragment_text.len());
+            fragment_text = format!(
                 "{}{}{}",
-                &span_text[..rep.start],
+                &fragment_text[..rep.start],
                 rep.text,
-                &span_text[rep_end..]
+                &fragment_text[rep_end..]
             );
         }
 
         xml_string = format!(
             "{}{}{}",
             &xml_string[..frag.start],
-            span_text,
+            fragment_text,
             &xml_string[frag.end..]
         );
     }
@@ -82,28 +82,31 @@ fn parse_xml(xml: &str) -> Vec<Fragment> {
     fragments
 }
 
-fn parse_fragments(fragments: &[Fragment], pairs: &[Pair]) -> Vec<Vec<Fragment>> {
+fn match_replacement(fragments: &[Fragment], pairs: &[Pair]) -> Vec<Vec<Fragment>> {
     let mut span_replacements: Vec<Vec<Fragment>> = vec![Vec::new(); fragments.len()];
-    let concatenated: String = fragments.iter().map(|corp| corp.text.clone()).collect();
 
-    let offset_map: Vec<(usize, usize)> = fragments
+    let fragments_offset_map: Vec<(usize, usize)> = fragments
         .iter()
         .enumerate()
-        .flat_map(|(frag_idx, s)| (0..s.text.len()).map(move |char_offset| (frag_idx, char_offset)))
+        .flat_map(|(frag_idx, frag)| {
+            (0..frag.text.len()).map(move |char_offset| (frag_idx, char_offset))
+        })
         .collect();
 
+    let combined_fragments: String = fragments.iter().map(|frag| frag.text.clone()).collect();
     for pair in pairs {
-        let mut start = 0;
-        while let Some(found) = concatenated[start..].find(pair.placeholder) {
-            let match_start = start + found;
-            let match_end = match_start + pair.placeholder.len();
-            if match_start >= offset_map.len() || match_end > offset_map.len() {
+        let mut pos_start = 0;
+
+        while let Some(pos_cur_ph) = combined_fragments[pos_start..].find(pair.placeholder) {
+            let ph_start = pos_start + pos_cur_ph;
+            let ph_end = ph_start + pair.placeholder.len();
+            if ph_start >= fragments_offset_map.len() || ph_end > fragments_offset_map.len() {
                 break;
             }
 
-            let (start_span, start_off) = offset_map[match_start];
-            let (end_span, _) = offset_map[match_end - 1];
-            let end_off_exclusive = offset_map[match_end - 1].1 + 1;
+            let (start_span, start_off) = fragments_offset_map[ph_start];
+            let (end_span, _) = fragments_offset_map[ph_end - 1];
+            let end_off_exclusive = fragments_offset_map[ph_end - 1].1 + 1;
 
             if start_span == end_span {
                 span_replacements[start_span].push(Fragment {
@@ -113,26 +116,30 @@ fn parse_fragments(fragments: &[Fragment], pairs: &[Pair]) -> Vec<Vec<Fragment>>
                 });
             } else {
                 let first_span_text = &fragments[start_span].text;
+
                 span_replacements[start_span].push(Fragment {
                     start: start_off,
                     end: first_span_text.len(),
                     text: escape_xml(pair.value),
                 });
+
                 for mid in (start_span + 1)..end_span {
                     let mid_len = fragments[mid].text.len();
+
                     span_replacements[mid].push(Fragment {
                         start: 0,
                         end: mid_len,
                         text: String::new(),
                     });
                 }
+
                 span_replacements[end_span].push(Fragment {
                     start: 0,
                     end: end_off_exclusive,
                     text: String::new(),
                 });
             }
-            start = match_end;
+            pos_start = ph_end;
         }
     }
 
