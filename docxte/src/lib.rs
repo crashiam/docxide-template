@@ -30,7 +30,7 @@ pub struct Context {
 }
 
 impl Context {
-    pub fn new(template: &str) -> Result<Self, errors::TemplateError> {
+    pub fn new(template: &str) -> Result<Self, errors::DocxteError> {
         let template_bytes = std::fs::read(template)?;
         let input_buf = Cursor::new(template_bytes);
         let archive = zip::read::ZipArchive::new(input_buf)?;
@@ -41,7 +41,7 @@ impl Context {
         })
     }
 
-    pub fn render(&mut self, pairs: &[Pair]) -> Result<(), errors::TemplateError> {
+    pub fn render(&mut self, pairs: &[Pair]) -> Result<(), errors::DocxteError> {
         let mut output_buf = Cursor::new(Vec::new());
         let mut zip_writer = zip::write::ZipWriter::new(&mut output_buf);
         let options = zip::write::SimpleFileOptions::default()
@@ -71,7 +71,7 @@ impl Context {
         Ok(())
     }
 
-    pub fn save(&self, output_path: &Path) -> Result<(), errors::TemplateError> {
+    pub fn save(&self, output_path: &Path) -> Result<(), errors::DocxteError> {
         if let Some(parent) = output_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
