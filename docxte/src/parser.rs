@@ -1,7 +1,7 @@
 use crate::Pair;
 
-#[derive(Clone)]
-struct Span {
+#[derive(Debug, Clone)]
+struct Fragment {
     start: usize,
     end: usize,
     text: String,
@@ -19,44 +19,43 @@ fn escape_xml(s: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-pub(crate) fn replace_placeholders_in_xml(xml: &str, pairs: &[Pair]) -> String {
-    let corpus = parse_xml(xml);
-
-    if corpus.is_empty() {
+pub(crate) fn replace_placeholders(xml: &str, pairs: &[Pair]) -> String {
+    let fragments = parse_xml(xml);
+    if fragments.is_empty() {
         return xml.to_string();
     }
 
-    let span_replacements = parse_corpus(&corpus, pairs);
+    let span_replacements = parse_fragments(&fragments, pairs);
 
-    let mut result = xml.to_string();
-    for (span_idx, content) in corpus.iter().enumerate().rev() {
-        let mut span_text = result[content.start..content.end].to_string();
-        let mut reps = span_replacements[span_idx].clone();
-        reps.sort_by(|a, b| b.start.cmp(&a.start));
+    let mut xml_string = xml.to_string();
+    for (frag_idx, frag) in fragments.iter().enumerate().rev() {
+        let mut span_text = xml_string[frag.start..frag.end].to_string();
+        let mut replacements = span_replacements[frag_idx].clone();
+        replacements.sort_by(|a, b| b.start.cmp(&a.start));
 
-        for rep in reps {
-            let safe_to = rep.end.min(span_text.len());
+        for rep in replacements {
+            let rep_end = rep.end.min(span_text.len());
             span_text = format!(
                 "{}{}{}",
                 &span_text[..rep.start],
                 rep.text,
-                &span_text[safe_to..]
+                &span_text[rep_end..]
             );
         }
 
-        result = format!(
+        xml_string = format!(
             "{}{}{}",
-            &result[..content.start],
+            &xml_string[..frag.start],
             span_text,
-            &result[content.end..]
+            &xml_string[frag.end..]
         );
     }
 
-    result
+    xml_string
 }
 
-fn parse_xml(xml: &str) -> Vec<Span> {
-    let mut corpus: Vec<Span> = Vec::new();
+fn parse_xml(xml: &str) -> Vec<Fragment> {
+    let mut fragments: Vec<Fragment> = Vec::new();
     let mut start = 0;
 
     while let Some(pos_tag_start) = xml[start..].find(TAG_START_OPEN) {
@@ -71,7 +70,7 @@ fn parse_xml(xml: &str) -> Vec<Span> {
             None => break,
         };
 
-        corpus.push(Span {
+        fragments.push(Fragment {
             start: pos_content_start,
             end: pos_content_end,
             text: xml[pos_content_start..pos_content_end].to_string(),
@@ -80,17 +79,17 @@ fn parse_xml(xml: &str) -> Vec<Span> {
         start = pos_content_end + TAG_END.len();
     }
 
-    corpus
+    fragments
 }
 
-fn parse_corpus(corpus: &[Span], pairs: &[Pair]) -> Vec<Vec<Span>> {
-    let mut span_replacements: Vec<Vec<Span>> = vec![Vec::new(); corpus.len()];
-    let concatenated: String = corpus.iter().map(|corp| corp.text.clone()).collect();
+fn parse_fragments(fragments: &[Fragment], pairs: &[Pair]) -> Vec<Vec<Fragment>> {
+    let mut span_replacements: Vec<Vec<Fragment>> = vec![Vec::new(); fragments.len()];
+    let concatenated: String = fragments.iter().map(|corp| corp.text.clone()).collect();
 
-    let offset_map: Vec<(usize, usize)> = corpus
+    let offset_map: Vec<(usize, usize)> = fragments
         .iter()
         .enumerate()
-        .flat_map(|(span_idx, s)| (0..s.text.len()).map(move |char_offset| (span_idx, char_offset)))
+        .flat_map(|(frag_idx, s)| (0..s.text.len()).map(move |char_offset| (frag_idx, char_offset)))
         .collect();
 
     for pair in pairs {
@@ -107,27 +106,27 @@ fn parse_corpus(corpus: &[Span], pairs: &[Pair]) -> Vec<Vec<Span>> {
             let end_off_exclusive = offset_map[match_end - 1].1 + 1;
 
             if start_span == end_span {
-                span_replacements[start_span].push(Span {
+                span_replacements[start_span].push(Fragment {
                     start: start_off,
                     end: end_off_exclusive,
                     text: escape_xml(pair.value),
                 });
             } else {
-                let first_span_text = &corpus[start_span].text;
-                span_replacements[start_span].push(Span {
+                let first_span_text = &fragments[start_span].text;
+                span_replacements[start_span].push(Fragment {
                     start: start_off,
                     end: first_span_text.len(),
                     text: escape_xml(pair.value),
                 });
                 for mid in (start_span + 1)..end_span {
-                    let mid_len = corpus[mid].text.len();
-                    span_replacements[mid].push(Span {
+                    let mid_len = fragments[mid].text.len();
+                    span_replacements[mid].push(Fragment {
                         start: 0,
                         end: mid_len,
                         text: String::new(),
                     });
                 }
-                span_replacements[end_span].push(Span {
+                span_replacements[end_span].push(Fragment {
                     start: 0,
                     end: end_off_exclusive,
                     text: String::new(),

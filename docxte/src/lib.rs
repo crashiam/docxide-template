@@ -57,7 +57,7 @@ impl Context {
 
             if file_name.ends_with(".xml") || file_name.ends_with(".rels") {
                 let xml = String::from_utf8(contents)?;
-                let replaced = parser::replace_placeholders_in_xml(&xml, pairs);
+                let replaced = parser::replace_placeholders(&xml, pairs);
                 contents = replaced.into_bytes();
             }
 

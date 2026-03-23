@@ -3,28 +3,28 @@ use crate::*;
 #[test]
 fn replace_single_run_placeholder() {
     let xml = r#"<w:t>{Name}</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(xml, &[("{Name}", "Alice").into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", "Alice").into()]);
     assert_eq!(result, r#"<w:t>Alice</w:t>"#);
 }
 
 #[test]
 fn replace_placeholder_split_across_runs() {
     let xml = r#"<w:t>{Na</w:t><w:t>me}</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(xml, &[("{Name}", "Alice").into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", "Alice").into()]);
     assert_eq!(result, r#"<w:t>Alice</w:t><w:t></w:t>"#);
 }
 
 #[test]
 fn replace_placeholder_with_inner_whitespace() {
     let xml = r#"<w:t>Hello { Name }!</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(xml, &[("{ Name }", "Alice").into()]);
+    let result = parser::replace_placeholders(xml, &[("{ Name }", "Alice").into()]);
     assert_eq!(result, r#"<w:t>Hello Alice!</w:t>"#);
 }
 
 #[test]
 fn replace_both_whitespace_variants() {
     let xml = r#"<w:t>{Name} and { Name }</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(
+    let result = parser::replace_placeholders(
         xml,
         &[("{Name}", "Alice").into(), ("{ Name }", "Alice").into()],
     );
@@ -34,7 +34,7 @@ fn replace_both_whitespace_variants() {
 #[test]
 fn replace_multiple_placeholders() {
     let xml = r#"<w:t>Hello {First} {Last}!</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(
+    let result = parser::replace_placeholders(
         xml,
         &[("{First}", "Alice").into(), ("{Last}", "Smith").into()],
     );
@@ -44,28 +44,28 @@ fn replace_multiple_placeholders() {
 #[test]
 fn no_placeholders_returns_unchanged() {
     let xml = r#"<w:t>No placeholders here</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(xml, &[("{Name}", "Alice").into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", "Alice").into()]);
     assert_eq!(result, xml);
 }
 
 #[test]
 fn no_wt_tags_returns_unchanged() {
     let xml = r#"<w:p>plain paragraph</w:p>"#;
-    let result = parser::replace_placeholders_in_xml(xml, &[("{Name}", "Alice").into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", "Alice").into()]);
     assert_eq!(result, xml);
 }
 
 #[test]
 fn empty_replacements_returns_unchanged() {
     let xml = r#"<w:t>{Name}</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(xml, &[]);
+    let result = parser::replace_placeholders(xml, &[]);
     assert_eq!(result, xml);
 }
 
 #[test]
 fn preserves_wt_attributes() {
     let xml = r#"<w:t xml:space="preserve">{Name}</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(xml, &[("{Name}", "Alice").into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", "Alice").into()]);
     assert_eq!(result, r#"<w:t xml:space="preserve">Alice</w:t>"#);
 }
 
@@ -73,7 +73,7 @@ fn preserves_wt_attributes() {
 fn replace_whitespace_placeholder_split_across_runs() {
     // Mimics Word splitting "{ foo }" across 5 <w:t> tags
     let xml = r#"<w:t>{</w:t><w:t xml:space="preserve"> </w:t><w:t>foo</w:t><w:t xml:space="preserve"> </w:t><w:t>}</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(xml, &[("{ foo }", "bar").into()]);
+    let result = parser::replace_placeholders(xml, &[("{ foo }", "bar").into()]);
     assert!(
         !result.contains("foo"),
         "placeholder not replaced: {}",
@@ -94,10 +94,8 @@ fn replace_whitespace_placeholder_with_prooferr_between_runs() {
         r#"<w:r><w:t xml:space="preserve"> </w:t></w:r>"#,
         r#"<w:r><w:t>}</w:t></w:r>"#,
     );
-    let result = parser::replace_placeholders_in_xml(
-        xml,
-        &[("{foo}", "bar").into(), ("{ foo }", "bar").into()],
-    );
+    let result =
+        parser::replace_placeholders(xml, &[("{foo}", "bar").into(), ("{ foo }", "bar").into()]);
     // Both {foo} and { foo } should be replaced
     assert!(
         !result.contains("foo"),
@@ -127,7 +125,7 @@ fn replace_all_variants_in_full_document() {
         r#"<w:t xml:space="preserve">  </w:t>"#,
         r#"<w:t>}</w:t>"#,
     );
-    let result = parser::replace_placeholders_in_xml(
+    let result = parser::replace_placeholders(
         xml,
         &[
             ("{header}", "TITLE").into(),
@@ -161,7 +159,7 @@ fn duplicate_replacement_does_not_break_later_spans() {
         r#"<w:t xml:space="preserve"> </w:t>"#,
         r#"<w:t>}</w:t>"#,
     );
-    let result = parser::replace_placeholders_in_xml(
+    let result = parser::replace_placeholders(
         xml,
         &[
             // duplicate {header}
@@ -246,27 +244,26 @@ fn render_produces_valid_zip() {
 #[test]
 fn escape_xml_special_characters() {
     let xml = r#"<w:t>{Name}</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(xml, &[("{Name}", "Alice & Bob").into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", "Alice & Bob").into()]);
     assert_eq!(result, r#"<w:t>Alice &amp; Bob</w:t>"#);
 
-    let result = parser::replace_placeholders_in_xml(xml, &[("{Name}", "<script>").into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", "<script>").into()]);
     assert_eq!(result, r#"<w:t>&lt;script&gt;</w:t>"#);
 
-    let result = parser::replace_placeholders_in_xml(xml, &[("{Name}", "a < b & c > d").into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", "a < b & c > d").into()]);
     assert_eq!(result, r#"<w:t>a &lt; b &amp; c &gt; d</w:t>"#);
 
-    let result =
-        parser::replace_placeholders_in_xml(xml, &[("{Name}", r#"She said "hello""#).into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", r#"She said "hello""#).into()]);
     assert_eq!(result, r#"<w:t>She said &quot;hello&quot;</w:t>"#);
 
-    let result = parser::replace_placeholders_in_xml(xml, &[("{Name}", "it's").into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", "it's").into()]);
     assert_eq!(result, r#"<w:t>it&apos;s</w:t>"#);
 }
 
 #[test]
 fn escape_xml_split_across_runs() {
     let xml = r#"<w:t>{Na</w:t><w:t>me}</w:t>"#;
-    let result = parser::replace_placeholders_in_xml(xml, &[("{Name}", "A&B").into()]);
+    let result = parser::replace_placeholders(xml, &[("{Name}", "A&B").into()]);
     assert_eq!(result, r#"<w:t>A&amp;B</w:t><w:t></w:t>"#);
 }
 
