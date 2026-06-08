@@ -1,8 +1,5 @@
-use docxide_template::generate_templates;
-use docxide_pdf::convert_docx_bytes_to_pdf;
-
-generate_templates!("test-crate/templates");
-
+// TODO:
+// the API will differs a lot
 fn main() {
     let hw = HelloWorld::new("World", "docxide");
     hw.save("test-crate/output/hello_world").unwrap();
@@ -14,7 +11,6 @@ fn main() {
 
     let hf = HeadFootTest::new("My FooBarLOL", "droop", "Boom", "This goes down below");
     let hf_bytes = hf.to_bytes().unwrap();
-    convert_docx_bytes_to_pdf(&hf_bytes, "test-crate/output/hello_world.pdf").unwrap();
     println!("Saved hello_world.pdf");
 
     let combined = CombinedAreas::new("Bob", "Item", "100", "Quarterly Report", "7");

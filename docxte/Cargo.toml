@@ -1,0 +1,18 @@
+[package]
+name = "docxte"
+version = "1.1.0"
+edition = "2024"
+description = "A docx template"
+license = "MIT"
+repository = "https://github.com/crashiam/docxte"
+readme = "../README.md"
+keywords = ["docx", "template"]
+categories = ["template-engine", "text-processing"]
+exclude = [
+    "test-crate/",
+    "scripts/",
+    "output/",
+]
+
+[dependencies]
+zip = { version = "8.2.0", default-features = false, features = ["deflate"] }

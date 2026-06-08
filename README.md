@@ -1,90 +1,43 @@
-# Docxide Template - Type safe MS Word templates for Rust.
+# docxte - a .docx templates for Rust.
 
-`docxide-template` is a Rust crate for working with .docx / MS Word templates. It reads `.docx` template files, finds `{placeholder}` patterns in document text, and generates type-safe Rust structs with those placeholders as fields. The generated structs include a `save()` method that produces a new `.docx` with placeholders replaced by field values and a `to_bytes()` for outputting the raw bytes.
+`docxte` is a Rust crate for working with `.docx` templates.
 
 ## Usage
 
 ```bash
-cargo add docxide-template
+cargo add docxte
 ```
 
-Place your `.docx` templates in a folder (e.g. `path/to/templates/`), using `{PlaceholderName}` for variables.
-
-Then invoke the macro:
+Using `{{ var_name }}` for placeholder.
 
 ```rust
-use docxide_template::generate_templates;
-
-generate_templates!("path/to/templates");
+use docxte::{Context, Pair};
+use std::path::Path;
 
 fn main() {
-    // If templates/HelloWorld.docx contains {FirstName} and {Company}:
-    let doc = HelloWorld {
-        first_name: "Alice".into(),
-        company: "Acme Corp".into(),
-    };
+    let pairs = vec![
+        Pair::new("{{ first_name }}", "Maria"),
+        Pair::new("{{ product_name }}", "lovely"),
+    ];
 
-    // Writes output/greeting.docx with placeholders replaced
-    doc.save("output/greeting").unwrap();
+    let template = "examples/basic/templates/hello-world.docx";
+    let filename = Path::new("output/").join("hello-maria.docx");
 
-    // Or outputs the filled template as bytes:
-    doc.to_bytes()
+    let mut context = Context::new(template).unwrap();
+    context.render(&pairs).unwrap();
+    context.save(&filename).unwrap();
 }
 ```
 
+## Project 
 
-Placeholders are converted to snake_case struct fields automatically:
+`docxte` started as a fork of the awesome [docxide-template](https://github.com/sverrejb/docxide-template), a Type safe MS Word templates for rust. I first saw 
+`docxide-template` in `r/rust`, take a look into it's source code, read the tests, playing with it, then realized that I can use it without the `derive` API. 
+I personally don't really need the codegen and type-safe (they are awesome tbh) for this, so I decided to make it minimal by removing codegen and 
+the type-safe API, also keep `zip` as the only dependency with no default feature. It then differs a lot with the original `docxide-template` so I thought 
+it would be better to give it a new name. So, here is `docxte` a `docx` template. It's small and does it's job.
 
-| Placeholder in template | Struct field |
-|------------------------|-------------|
-| `{FirstName}` | `first_name` |
-| `{last_name}` | `last_name` |
-| `{middle-name}` | `middle_name` |
-| `{companyName}` | `company_name` |
-| `{USER_COUNTRY}` | `user_country` |
-| `{first name}` | `first_name` |
-| `{ ZipCode }` | `zip_code` |
-| `{ZIPCODE}` | `zipcode` |
-
-> Note: all upper- or lower-caps without a separator (like `ZIPCODE`) can't be split into words — use `ZIP_CODE` or another format if you want it to become `zip_code`.
-
-
-
-## Embedded templates
-
-By default, `generate_templates!` reads template files from disk at runtime. If you want a fully self-contained binary with no runtime file dependencies, enable the `embed` feature:
-
-```bash
-cargo add docxide-template --features embed
-```
-
-With `embed` enabled, template bytes are baked into the binary at compile time via `include_bytes!`. The same `generate_templates!` macro is used.
-
-## Examples
-
-See the [`examples/`](examples/) directory for details.
-
-**Save to file** — fill a template and write it to disk:
-```bash
-cargo run -p save-to-file
-```
-
-**To bytes** — fill a template and get the `.docx` as `Vec<u8>` in memory, useful for piping into other processing steps:
-```bash
-cargo run -p to-bytes
-```
-
-**Embedded** — template bytes baked into the binary, no runtime file access needed:
-```bash
-cargo run -p embedded
-```
-
-## How it works
-
-1. The proc macro scans the given directory for `.docx` files at compile time
-2. Each file becomes a struct named after the filename (PascalCase)
-3. `{placeholder}` patterns become struct fields (snake_case)
-4. `save()` opens the original template, replaces all placeholders in the XML, and writes a new `.docx`
+Anyway, I treat `docxte` as a fun project to explore Rust.
 
 ## License
 
