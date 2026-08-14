@@ -31,7 +31,7 @@ pub(crate) fn replace_placeholders(xml: &str, pairs: &[Pair]) -> String {
     for (frag_idx, frag) in fragments.iter().enumerate().rev() {
         let mut fragment_text = xml_string[frag.start..frag.end].to_string();
         let mut replacements = span_replacements[frag_idx].clone();
-        replacements.sort_by(|a, b| b.start.cmp(&a.start));
+        replacements.sort_by_key(|b| std::cmp::Reverse(b.start));
 
         for rep in replacements {
             let rep_end = rep.end.min(fragment_text.len());
