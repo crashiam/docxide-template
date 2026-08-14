@@ -4,7 +4,7 @@
 
 ## Usage
 
-Add this to Cargo.toml
+Add this to `Cargo.toml`
 ```bash
 [dependencies]
 docxte = { git = "https://github.com/crashiam/docxte.git", branch = "main" }
@@ -34,8 +34,7 @@ fn main() {
 ## Project 
 
 `docxte` started as a fork of the awesome [docxide-template](https://github.com/sverrejb/docxide-template), a Type safe MS Word templates for rust. 
-I personally don't really need the codegen and type-safe derive API for this (they are awesome tbh). 
-So, I decided to make it minimal by removing the derive API, also keep `zip` as the only dependency with no default feature. 
+I decided to make it minimal by removing the derive API, also keep `zip` as the only dependency with no default feature. 
 It then differs a lot with the original `docxide-template`, so it would be better to give it a new name.
 And here is `docxte` a `docx` template. It's small and does it's job.
 
